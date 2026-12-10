@@ -21,6 +21,9 @@ const vehicleSchema = z.object({
     .transform((value) => value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
     .refine((value) => value === "" || /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(value), "Placa inválida (ABC1234 ou ABC1D23)")
     .optional(),
+  fipeCode: z.string().regex(/^\d{6}-\d$/, "Código FIPE inválido").optional(),
+  catalogProvider: z.literal("fipe-parallelum").optional(),
+  catalogReference: z.string().regex(/^\d{1,6}(\/\d{1,6})?(\/\d{4,5}-\d)?$/, "Referência de catálogo inválida").optional(),
 });
 
 export async function createVehicleAction(formData: FormData): Promise<ActionResult> {
@@ -35,6 +38,9 @@ export async function createVehicleAction(formData: FormData): Promise<ActionRes
     fuelType: formData.get("fuelType") || undefined,
     transmission: formData.get("transmission") || undefined,
     plate: formData.get("plate") || undefined,
+    fipeCode: formData.get("fipeCode") || undefined,
+    catalogProvider: formData.get("catalogProvider") || undefined,
+    catalogReference: formData.get("catalogReference") || undefined,
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revise os campos.", fieldErrors: zodFieldErrors(parsed.error.issues) };
   try {
@@ -50,6 +56,9 @@ export async function createVehicleAction(formData: FormData): Promise<ActionRes
       fuel_type: parsed.data.fuelType ?? null,
       transmission: parsed.data.transmission ?? null,
       plate: parsed.data.plate || null,
+      fipe_code: parsed.data.fipeCode ?? null,
+      catalog_provider: parsed.data.catalogReference ? parsed.data.catalogProvider ?? null : null,
+      catalog_reference: parsed.data.catalogReference ?? null,
     }).select("id").single();
     if (error) throw error;
     await supabase.rpc("set_primary_vehicle", { p_vehicle_id: data.id });
