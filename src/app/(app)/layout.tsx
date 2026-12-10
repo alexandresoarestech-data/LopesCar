@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { requireUser } from "@/features/auth/session";
-import { listVehicles, getPrimaryVehicle } from "@/repositories/vehicles";
+import { listVehicles, getPrimaryVehicle, getDefaultRegion } from "@/repositories/vehicles";
 import { AppShell } from "@/components/app/app-shell";
 import { Suspense, type ReactNode } from "react";
 
@@ -9,11 +9,11 @@ async function AppShellWithSession({ children }: { children: ReactNode }) {
   const vehicles = await listVehicles(user.id);
   const cookieStore = await cookies();
   const cookieVehicleId = cookieStore.get("gc_vehicle")?.value;
-  const primary = await getPrimaryVehicle(user.id);
+  const [primary, region] = await Promise.all([getPrimaryVehicle(user.id), getDefaultRegion().catch(() => null)]);
   const activeVehicle = cookieVehicleId
     ? vehicles.find((vehicle) => vehicle.id === cookieVehicleId) ?? primary
     : primary;
-  return <AppShell vehicles={vehicles} activeVehicle={activeVehicle}>{children}</AppShell>;
+  return <AppShell vehicles={vehicles} activeVehicle={activeVehicle} region={region}>{children}</AppShell>;
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {

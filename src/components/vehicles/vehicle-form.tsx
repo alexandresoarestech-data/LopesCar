@@ -6,19 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createDemoVehicleAction, createVehicleAction } from "@/features/vehicles/actions";
 
-export function VehicleForm() {
+export function VehicleForm({ onDone }: { onDone?: () => void } = {}) {
   const [pending, startTransition] = useTransition();
   function submit(formData: FormData) {
     startTransition(async () => {
       const result = await createVehicleAction(formData);
-      if (result.ok) toast.success(result.message);
+      if (result.ok) { toast.success(result.message); onDone?.(); }
       else toast.error(result.error);
     });
   }
   function demo() {
     startTransition(async () => {
       const result = await createDemoVehicleAction();
-      if (result.ok) toast.success(result.message);
+      if (result.ok) { toast.success(result.message); onDone?.(); }
       else toast.error(result.error);
     });
   }

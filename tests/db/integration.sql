@@ -225,6 +225,17 @@ select test.assert_eq((select count(*) from public.maintenance_plans where is_oi
 select test.assert_eq(public.generate_maintenance_plan((select id from public.vehicles where is_demo)), 0, 'geração idempotente');
 select test.expect_error($$select public.create_demo_vehicle()$$, 'DEMO_ALREADY_EXISTS');
 
+-- Remoção de veículo: apagar o demo leva junto todo o histórico dele
+create temp table tmp_demo as select id from public.vehicles where is_demo;
+delete from public.vehicles where is_demo;
+select test.assert_eq((select count(*) from public.vehicles where is_demo)::int, 0, 'veículo demo removido');
+select test.assert_eq((select count(*) from public.odometer_logs where vehicle_id in (select id from tmp_demo))::int, 0, 'hodômetro do demo removido');
+select test.assert_eq((select count(*) from public.fuel_logs where vehicle_id in (select id from tmp_demo))::int, 0, 'abastecimentos do demo removidos');
+select test.assert_eq((select count(*) from public.expenses where vehicle_id in (select id from tmp_demo))::int, 0, 'despesas do demo removidas');
+select test.assert_eq((select count(*) from public.maintenance_plans where vehicle_id in (select id from tmp_demo))::int, 0, 'plano do demo removido');
+select public.create_demo_vehicle();
+select test.assert_eq((select count(*) from public.vehicles where is_demo)::int, 1, 'demo pode ser recriado após remoção');
+
 -- ---------------------------------------------------------------------------
 -- Anônimo: sem acesso
 -- ---------------------------------------------------------------------------
@@ -235,5 +246,9 @@ select test.expect_error($$select public.register_maintenance('{}'::jsonb)$$, 'p
 reset role;
 
 select test.assert_eq((select nickname from public.vehicles where id = '11111111-1111-1111-1111-111111111111'), 'T-Cross', 'dados de A intactos');
+
+-- Exclusão de conta: apagar auth.users remove tudo sem violar a auditoria
+delete from auth.users where id = (select user_id from public.vehicles where is_demo);
+select test.assert_eq((select count(*) from public.vehicles where is_demo)::int, 0, 'conta excluída leva os veículos');
 
 \echo 'DB INTEGRATION TESTS: ALL PASSED'

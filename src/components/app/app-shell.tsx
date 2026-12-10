@@ -14,13 +14,16 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { VehicleSelector } from "./vehicle-selector";
+import { BrandWordmark, SharkCarMark } from "@/components/brand/logo";
+import { RodizioPill } from "@/components/garage/rodizio-pill";
 import { logoutAction } from "@/features/auth/actions";
 import type { VehicleRow } from "@/types/db";
 
-export function AppShell({ children, vehicles, activeVehicle }: {
+export function AppShell({ children, vehicles, activeVehicle, region = null }: {
   children: ReactNode;
   vehicles: VehicleRow[];
   activeVehicle: VehicleRow | null;
+  region?: { city: string; state: string } | null;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
@@ -28,8 +31,7 @@ export function AppShell({ children, vehicles, activeVehicle }: {
     <div className="min-h-screen bg-background">
       <aside className={`fixed inset-y-0 left-0 z-40 hidden border-r border-border bg-sidebar transition-[width] md:flex md:flex-col ${collapsed ? "w-[72px]" : "w-60"}`}>
         <Link href="/dashboard" className="flex h-16 items-center gap-2 border-b border-border px-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary"><Gauge className="size-4" /></span>
-          {!collapsed && <span className="font-semibold">Garage Control</span>}
+          <BrandWordmark collapsed={collapsed} />
         </Link>
         <div className="border-b border-border p-3">
           {!collapsed ? <VehicleSelector vehicles={vehicles} activeId={activeVehicle?.id ?? null} /> : null}
@@ -57,7 +59,7 @@ export function AppShell({ children, vehicles, activeVehicle }: {
 
       <div className={`pb-[72px] transition-[padding] md:pb-0 ${collapsed ? "md:pl-[72px]" : "md:pl-60"}`}>
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur md:px-6">
-          <div className="md:hidden"><span className="font-semibold">Garage Control</span></div>
+          <Link href="/dashboard" className="flex items-center gap-2 md:hidden"><SharkCarMark className="size-9" /><span className="font-semibold">Garage Control</span></Link>
           <div className="hidden md:block">
             {activeVehicle && (
               <div className="text-sm">
@@ -68,13 +70,14 @@ export function AppShell({ children, vehicles, activeVehicle }: {
             )}
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" render={<Link href="/alertas" />}><Bell className="size-4" /></Button>
+            <RodizioPill plate={activeVehicle?.plate ?? null} city={region?.city ?? null} state={region?.state ?? null} />
+            <Button variant="ghost" size="icon" render={<Link href="/alertas" />} nativeButton={false}><Bell className="size-4" /></Button>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="icon"><Plus /></Button>} />
               <DropdownMenuContent align="end">
-                <DropdownMenuItem render={<Link href="/quilometragem" />}><Gauge />Registrar KM</DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/abastecimentos" />}><Fuel />Abastecimento</DropdownMenuItem>
-                <DropdownMenuItem render={<Link href="/manutencao" />}><Wrench />Manutenção</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/quilometragem" />} nativeButton={false}><Gauge />Registrar KM</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/abastecimentos" />} nativeButton={false}><Fuel />Abastecimento</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/manutencao" />} nativeButton={false}><Wrench />Manutenção</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <form action={logoutAction}>
                   <DropdownMenuItem render={<button type="submit" className="w-full" />}><LogOut />Sair</DropdownMenuItem>

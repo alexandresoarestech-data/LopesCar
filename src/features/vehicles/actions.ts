@@ -16,7 +16,11 @@ const vehicleSchema = z.object({
   engine: z.string().trim().optional(),
   fuelType: z.enum(["gasoline", "ethanol", "flex", "diesel", "cng", "hybrid", "electric", "other"]).optional(),
   transmission: z.enum(["manual", "automatic", "cvt", "automated_manual", "dct", "other"]).optional(),
-  plate: z.string().trim().optional(),
+  plate: z
+    .string()
+    .transform((value) => value.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+    .refine((value) => value === "" || /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(value), "Placa inválida (ABC1234 ou ABC1D23)")
+    .optional(),
 });
 
 export async function createVehicleAction(formData: FormData): Promise<ActionResult> {
@@ -32,7 +36,7 @@ export async function createVehicleAction(formData: FormData): Promise<ActionRes
     transmission: formData.get("transmission") || undefined,
     plate: formData.get("plate") || undefined,
   });
-  if (!parsed.success) return { ok: false, error: "Revise os campos.", fieldErrors: zodFieldErrors(parsed.error.issues) };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revise os campos.", fieldErrors: zodFieldErrors(parsed.error.issues) };
   try {
     const { supabase } = await authorize();
     const { data, error } = await supabase.from("vehicles").insert({
@@ -45,7 +49,7 @@ export async function createVehicleAction(formData: FormData): Promise<ActionRes
       engine: parsed.data.engine ?? null,
       fuel_type: parsed.data.fuelType ?? null,
       transmission: parsed.data.transmission ?? null,
-      plate: parsed.data.plate ?? null,
+      plate: parsed.data.plate || null,
     }).select("id").single();
     if (error) throw error;
     await supabase.rpc("set_primary_vehicle", { p_vehicle_id: data.id });
