@@ -27,7 +27,7 @@ export default async function ManutencaoPage() {
           <Navigation className="size-5" /> Navegar
         </Link>
       </div>
-      <Card><CardHeader><CardTitle>Registrar atendimento</CardTitle></CardHeader><CardContent><MaintenanceForm vehicleId={vehicle.id} /></CardContent></Card>
+      <Card><CardHeader><CardTitle>Registrar atendimento</CardTitle></CardHeader><CardContent><MaintenanceForm vehicleId={vehicle.id} currentKm={vehicle.current_km} plans={data.plans.map((plan) => ({ id: plan.id, name: plan.name, serviceType: plan.service_type }))} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Plano</CardTitle></CardHeader><CardContent className="space-y-2">
         {data.plans.map((plan) => {
           const evaluation = evaluatePlan({ ruleType: plan.rule_type, criticality: plan.criticality, intervalKm: plan.interval_km, intervalMonths: plan.interval_months, lastServiceKm: plan.last_service_km, lastServiceDate: plan.last_service_date, historyKnown: plan.history_known, applicable: plan.applicable }, ctx);

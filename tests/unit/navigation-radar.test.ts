@@ -119,6 +119,9 @@ describe("Waze: favoritos e mapa ao vivo", () => {
       "https://embed.waze.com/pt-BR/iframe?zoom=15&lat=-23.550520&lon=-46.633308&pin=1",
     );
   });
+  it("sem alfinete, como a tela inicial do Waze", () => {
+    expect(wazeLiveMapEmbed({ latitude: -23.5, longitude: -46.6 }, 16, { pin: false })).not.toContain("pin=");
+  });
   it("limita o zoom entre 3 e 17", () => {
     expect(wazeLiveMapEmbed({ latitude: 0, longitude: 0 }, 30)).toContain("zoom=17");
   });

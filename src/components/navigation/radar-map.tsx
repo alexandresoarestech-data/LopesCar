@@ -41,7 +41,6 @@ export function RadarMap({ position, cameras, follow, highlightId, onUserPan }: 
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
-      L.control.zoom({ position: "bottomright" }).addTo(map);
       camerasLayerRef.current = L.layerGroup().addTo(map);
       map.on("dragstart", () => onUserPanRef.current?.());
       mapRef.current = map;

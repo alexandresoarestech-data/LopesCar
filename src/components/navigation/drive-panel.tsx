@@ -6,12 +6,14 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Briefcase,
+  Clock,
   House,
   LocateFixed,
   MapPinned,
   Navigation,
   Radar,
   RefreshCw,
+  Search,
   Volume2,
   VolumeX,
   X,
@@ -23,7 +25,6 @@ import {
   findUpcomingCamera,
   formatDistance,
   isSpeeding,
-  nearestCameras,
   parseOverpassCameras,
   type LatLon,
   type SpeedCamera,
@@ -52,10 +53,6 @@ interface GpsState extends LatLon {
 }
 
 type CamerasStatus = "idle" | "loading" | "ok" | "error";
-
-function formatClock() {
-  return new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -106,9 +103,8 @@ export function DrivePanel() {
   const [follow, setFollow] = useState(true);
   const [soundOn, setSoundOn] = useState(false);
   const [destination, setDestination] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [recents, setRecents] = useState<string[]>(() => readStorage<string[]>(RECENTS_KEY, []));
-  const [clock, setClock] = useState(() => formatClock());
-  const [flash, setFlash] = useState<string | null>(null);
 
   const prevFix = useRef<GpsState | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
@@ -134,12 +130,6 @@ export function DrivePanel() {
       clearTimeout(timer);
       loadingRef.current = false;
     }
-  }, []);
-
-  // Relógio
-  useEffect(() => {
-    const id = setInterval(() => setClock(formatClock()), 15_000);
-    return () => clearInterval(id);
   }, []);
 
   // Tela sempre ligada enquanto o modo direção estiver aberto
@@ -210,7 +200,6 @@ export function DrivePanel() {
     () => (gps ? findUpcomingCamera(cameras, gps, gps.heading) : null),
     [cameras, gps],
   );
-  const nearby = useMemo(() => (gps ? nearestCameras(cameras, gps, 4) : []), [cameras, gps]);
   const speedKmh = gps?.speedKmh !== null && gps?.speedKmh !== undefined ? Math.round(gps.speedKmh) : null;
   const limit = upcoming?.camera.maxspeed ?? null;
   const speeding = isSpeeding(speedKmh, limit);
@@ -272,8 +261,6 @@ export function DrivePanel() {
       done.add(level);
       alerted.current.set(camera.id, done);
       const limitText = camera.maxspeed ? `, limite ${camera.maxspeed}` : "";
-      const message = level === "near" ? `Radar em ${formatDistance(distance)}${limitText}` : `Radar agora${limitText}`;
-      setFlash(message);
       if (soundOn) {
         beep(level === "now" ? 3 : 2, level === "now" ? 1200 : 900);
         speak(level === "near" ? `Radar em ${Math.round(distance / 50) * 50} metros${limitText}` : speeding ? "Reduza a velocidade" : "Radar");
@@ -289,12 +276,6 @@ export function DrivePanel() {
       if (!cam || distanceMeters(gps, cam) > 1000) alerted.current.delete(id);
     }
   }, [gps, cameras]);
-
-  useEffect(() => {
-    if (!flash) return;
-    const id = setTimeout(() => setFlash(null), 6000);
-    return () => clearTimeout(id);
-  }, [flash]);
 
   // Navegação via Waze (abre o app)
   const go = (url: string) => {
@@ -317,211 +298,175 @@ export function DrivePanel() {
 
   const wazeSrc = wazeLiveMapEmbed(
     { latitude: (wazeCenter ?? FALLBACK_CENTER).lat, longitude: (wazeCenter ?? FALLBACK_CENTER).lon },
-    15,
+    16,
+    { pin: false },
   );
 
+  const recenter = () => {
+    if (view === "waze") {
+      if (gps) setWazeCenter({ lat: gps.lat, lon: gps.lon });
+    } else {
+      setFollow(true);
+    }
+  };
+
+  const floating = "border border-white/10 bg-[#18181b]/95 shadow-lg shadow-black/40 backdrop-blur";
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
-      {/* Barra superior */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-3">
-        <div className="flex items-center gap-2">
+    <div className="fixed inset-0 z-50 overflow-hidden bg-background text-foreground">
+      {/* Mapa em tela cheia, como ao abrir o Waze */}
+      <div className="absolute inset-0">
+        {view === "waze" ? (
+          <iframe
+            key={wazeSrc}
+            src={wazeSrc}
+            title="Waze ao vivo"
+            className="size-full border-0"
+            allow="geolocation"
+            loading="eager"
+          />
+        ) : (
+          <RadarMap
+            position={position}
+            cameras={cameras}
+            follow={follow}
+            highlightId={upcoming?.camera.id ?? null}
+            onUserPan={() => setFollow(false)}
+          />
+        )}
+      </div>
+
+      {/* Topo: voltar + "Para onde?" */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-col gap-2 p-3 sm:mx-auto sm:max-w-xl">
+        <div className="pointer-events-auto flex items-center gap-2">
           <Link
             href="/dashboard"
-            className="flex size-10 items-center justify-center rounded-xl bg-secondary"
+            className={`flex size-14 shrink-0 items-center justify-center rounded-2xl ${floating}`}
             aria-label="Voltar ao painel"
           >
             <ArrowLeft className="size-5" />
           </Link>
-          <span className="font-semibold">Modo direção</span>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className={`size-2 rounded-full ${gps ? "bg-success" : gpsError ? "bg-danger" : "animate-pulse bg-warning"}`} />
-            GPS
-          </span>
-          <span className="text-lg font-semibold tabular-nums">{clock}</span>
-        </div>
-      </header>
-
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)] landscape:grid-cols-[minmax(300px,36%)_1fr] landscape:grid-rows-1">
-        {/* Mapa */}
-        <section className="relative min-h-0 landscape:order-2">
-          {view === "waze" ? (
-            <iframe
-              key={wazeSrc}
-              src={wazeSrc}
-              title="Waze ao vivo"
-              className="size-full border-0"
-              allow="geolocation"
-              loading="eager"
-            />
-          ) : (
-            <RadarMap position={position} cameras={cameras} follow={follow} highlightId={upcoming?.camera.id ?? null} onUserPan={() => setFollow(false)} />
-          )}
-
-          {/* Alternar mapas */}
-          <div className="absolute left-3 top-3 z-[1000] flex rounded-xl border border-border bg-background/90 p-1 backdrop-blur">
-            <button
-              type="button"
-              onClick={() => setView("waze")}
-              className={`flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium ${view === "waze" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              <MapPinned className="size-4" /> Waze ao vivo
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("radares")}
-              className={`flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium ${view === "radares" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              <Radar className="size-4" /> Radares
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (view === "waze") {
-                if (gps) setWazeCenter({ lat: gps.lat, lon: gps.lon });
-              } else {
-                setFollow(true);
-              }
-            }}
-            className="absolute right-3 top-3 z-[1000] flex size-12 items-center justify-center rounded-xl border border-border bg-background/90 backdrop-blur"
-            aria-label="Centralizar na minha posição"
-          >
-            <LocateFixed className={`size-5 ${view === "radares" && follow ? "text-primary" : ""}`} />
-          </button>
-
-          {flash && (
-            <div className="absolute inset-x-3 bottom-3 z-[1000] flex items-center gap-3 rounded-2xl border border-warning/50 bg-warning/15 p-4 text-warning backdrop-blur">
-              <Radar className="size-6 shrink-0" />
-              <span className="text-lg font-semibold">{flash}</span>
-            </div>
-          )}
-        </section>
-
-        {/* Painel lateral / inferior */}
-        <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto [&>*]:shrink-0 border-t border-border bg-surface p-3 landscape:order-1 landscape:border-r landscape:border-t-0">
-          {/* Velocímetro + radar */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className={`rounded-2xl border p-3 transition-colors ${speeding ? "border-danger bg-danger/20" : "border-border bg-card"}`}>
-              <p className="text-xs text-muted-foreground">Velocidade</p>
-              <p className={`text-5xl font-bold tabular-nums leading-tight ${speeding ? "text-danger" : ""}`}>
-                {speedKmh ?? "--"}
-              </p>
-              <p className="text-xs text-muted-foreground">km/h (GPS)</p>
-            </div>
-            <div className={`rounded-2xl border p-3 ${upcoming ? (upcoming.level === "ahead" ? "border-border bg-card" : "border-warning/60 bg-warning/10") : "border-border bg-card"}`}>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground"><Radar className="size-3.5" /> Próximo radar</p>
-              {upcoming ? (
-                <>
-                  <p className="text-3xl font-bold tabular-nums leading-tight">{formatDistance(upcoming.distance)}</p>
-                  <p className="mt-1 inline-flex items-center gap-2 text-sm">
-                    <span className="flex size-9 items-center justify-center rounded-full border-[3px] border-primary bg-white text-sm font-bold text-black">
-                      {upcoming.camera.maxspeed ?? "?"}
-                    </span>
-                    {upcoming.camera.maxspeed ? "km/h" : "limite não mapeado"}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {camerasStatus === "loading" ? "Buscando radares…" : camerasStatus === "error" ? "Sem conexão com a base de radares" : "Nenhum à frente"}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {gpsError && <p className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{gpsError}</p>}
-
-          {/* Som */}
-          <button
-            type="button"
-            onClick={toggleSound}
-            className={`flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-medium ${soundOn ? "border-success/50 bg-success/15 text-success" : "border-border bg-card text-muted-foreground"}`}
-          >
-            {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
-            {soundOn ? "Alertas sonoros ligados" : "Toque para ligar os alertas sonoros"}
-          </button>
-
-          {/* Destino */}
-          <form onSubmit={submitDestination} className="flex gap-2">
+          <form onSubmit={submitDestination} className={`flex h-14 min-w-0 flex-1 items-center gap-2 rounded-2xl pl-4 pr-1.5 ${floating}`}>
+            <Search className="size-5 shrink-0 text-muted-foreground" />
             <input
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
-              placeholder="Para onde vamos?"
+              onFocus={() => setSearchOpen(true)}
+              placeholder="Para onde?"
               enterKeyHint="go"
-              className="h-14 min-w-0 flex-1 rounded-xl border border-border bg-card px-4 text-base outline-none focus:border-primary"
+              className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
               aria-label="Destino"
             />
-            <button
-              type="submit"
-              className="flex h-14 items-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground disabled:opacity-50"
-              disabled={!destination.trim()}
-            >
-              <Navigation className="size-5" /> Navegar
-            </button>
+            {destination.trim() ? (
+              <button type="submit" className="flex h-11 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground">
+                <Navigation className="size-4" /> Navegar
+              </button>
+            ) : searchOpen ? (
+              <button type="button" onClick={() => setSearchOpen(false)} className="flex size-11 items-center justify-center rounded-xl text-muted-foreground" aria-label="Fechar">
+                <X className="size-5" />
+              </button>
+            ) : null}
           </form>
+        </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => go(wazeLinkToFavorite("home"))} className="flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card font-medium">
-              <House className="size-5" /> Casa
-            </button>
-            <button type="button" onClick={() => go(wazeLinkToFavorite("work"))} className="flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card font-medium">
-              <Briefcase className="size-5" /> Trabalho
-            </button>
-          </div>
-
-          {recents.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">Recentes</p>
-              {recents.map((r) => (
-                <div key={r} className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => go(wazeLinkFromQuery(r))}
-                    className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg bg-card px-3 text-left text-sm"
-                  >
-                    <Navigation className="size-4 shrink-0 text-primary" />
-                    <span className="truncate">{r}</span>
-                  </button>
-                  <button type="button" onClick={() => removeRecent(r)} className="flex size-11 items-center justify-center rounded-lg text-muted-foreground" aria-label={`Remover ${r}`}>
-                    <X className="size-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Radares próximos */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-muted-foreground">
-                Radares fixos por perto {camerasStatus === "ok" && `· ${cameras.length} em 20 km`}
-              </p>
-              <button
-                type="button"
-                onClick={() => position && loadCameras(position)}
-                disabled={!position || camerasStatus === "loading"}
-                className="flex size-8 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-40"
-                aria-label="Atualizar radares"
-              >
-                <RefreshCw className={`size-4 ${camerasStatus === "loading" ? "animate-spin" : ""}`} />
+        {searchOpen && (
+          <div className={`pointer-events-auto space-y-1 rounded-2xl p-2 ${floating}`}>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => go(wazeLinkToFavorite("home"))} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-secondary font-medium">
+                <House className="size-5" /> Casa
+              </button>
+              <button type="button" onClick={() => go(wazeLinkToFavorite("work"))} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-secondary font-medium">
+                <Briefcase className="size-5" /> Trabalho
               </button>
             </div>
-            {nearby.map(({ camera, distance }) => (
-              <div key={camera.id} className="flex items-center justify-between rounded-lg bg-card px-3 py-2 text-sm">
-                <span className="flex items-center gap-2"><Radar className="size-4 text-primary" />{formatDistance(distance)}</span>
-                <span className="text-muted-foreground">{camera.maxspeed ? `${camera.maxspeed} km/h` : "limite ?"}</span>
+            {recents.map((r) => (
+              <div key={r} className="flex items-center gap-1">
+                <button type="button" onClick={() => go(wazeLinkFromQuery(r))} className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-secondary">
+                  <Clock className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{r}</span>
+                </button>
+                <button type="button" onClick={() => removeRecent(r)} className="flex size-10 items-center justify-center rounded-lg text-muted-foreground" aria-label={`Remover ${r}`}>
+                  <X className="size-4" />
+                </button>
               </div>
             ))}
-            {camerasStatus === "ok" && !nearby.length && <p className="text-sm text-muted-foreground">Nenhum radar mapeado nesta região.</p>}
+            {!recents.length && <p className="px-3 py-2 text-xs text-muted-foreground">Digite um endereço e toque em Navegar: o Waze abre já com a rota.</p>}
           </div>
+        )}
 
-          <p className="pt-1 text-[11px] leading-snug text-muted-foreground">
-            Radares fixos do OpenStreetMap: a base pode não ter todos e não inclui radar móvel. Respeite sempre a sinalização.
-            O botão Navegar abre o app Waze; os alertas daqui funcionam com esta tela aberta.
-          </p>
-        </aside>
+        {gpsError && <p className="pointer-events-auto rounded-2xl border border-danger/40 bg-[#2a0f10]/95 p-3 text-sm text-danger">{gpsError}</p>}
+      </div>
+
+      {/* Lateral direita: camadas, centralizar, som */}
+      <div className="absolute right-3 top-1/2 z-[1000] flex -translate-y-1/2 flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setView(view === "waze" ? "radares" : "waze")}
+          className={`flex size-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-medium ${floating} ${view === "radares" ? "text-primary" : ""}`}
+          aria-label={view === "waze" ? "Ver mapa de radares" : "Ver Waze ao vivo"}
+        >
+          {view === "waze" ? <Radar className="size-5" /> : <MapPinned className="size-5" />}
+          {view === "waze" ? "Radares" : "Waze"}
+        </button>
+        <button
+          type="button"
+          onClick={recenter}
+          className={`flex size-14 items-center justify-center rounded-2xl ${floating}`}
+          aria-label="Centralizar na minha posição"
+        >
+          <LocateFixed className={`size-5 ${view === "radares" && follow ? "text-primary" : ""}`} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleSound}
+          className={`flex size-14 items-center justify-center rounded-2xl ${floating} ${soundOn ? "text-success" : "text-muted-foreground"}`}
+          aria-label={soundOn ? "Desligar alertas sonoros" : "Ligar alertas sonoros"}
+        >
+          {soundOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+        </button>
+      </div>
+
+      {/* Rodapé: velocímetro + próximo radar */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1000] flex items-end gap-2 p-3 sm:max-w-lg pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div
+          className={`pointer-events-auto flex size-24 shrink-0 flex-col items-center justify-center rounded-full border-4 ${speeding ? "border-danger bg-[#2a0f10]" : "border-white/15 bg-[#18181b]"} shadow-lg shadow-black/40`}
+          aria-label="Velocidade"
+        >
+          <span className={`text-4xl font-bold tabular-nums leading-none ${speeding ? "text-danger" : ""}`}>{speedKmh ?? "--"}</span>
+          <span className="text-[11px] text-muted-foreground">km/h</span>
+        </div>
+
+        {upcoming ? (
+          <div
+            className={`pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 shadow-lg shadow-black/40 ${upcoming.level === "ahead" ? "border border-white/10 bg-[#18181b]/95" : "border border-warning/60 bg-[#2b2008]/95 text-warning"}`}
+          >
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full border-[5px] border-primary bg-white text-lg font-bold text-black">
+              {upcoming.camera.maxspeed ?? "?"}
+            </span>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1 text-xs opacity-80"><Radar className="size-3.5" /> Radar à frente</p>
+              <p className="text-2xl font-bold tabular-nums leading-tight">{formatDistance(upcoming.distance)}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-white/10 bg-[#18181b]/95 px-4 py-3 text-sm text-muted-foreground shadow-lg shadow-black/40">
+            <Radar className={`size-4 shrink-0 ${camerasStatus === "loading" ? "animate-pulse" : ""}`} />
+            <span className="truncate">
+              {camerasStatus === "loading"
+                ? "Buscando radares…"
+                : camerasStatus === "error"
+                  ? "Sem conexão com a base de radares"
+                  : camerasStatus === "ok"
+                    ? `Nenhum radar à frente · ${cameras.length} em 20 km`
+                    : "Aguardando GPS…"}
+            </span>
+            {camerasStatus === "error" && position && (
+              <button type="button" onClick={() => loadCameras(position)} className="ml-auto flex size-8 items-center justify-center rounded-lg" aria-label="Tentar de novo">
+                <RefreshCw className="size-4" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

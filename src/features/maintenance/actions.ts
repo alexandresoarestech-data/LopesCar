@@ -48,6 +48,9 @@ export async function registerMaintenanceAction(formData: FormData): Promise<Act
     partsCents: z.number().int().nonnegative().optional(),
     laborCents: z.number().int().nonnegative().optional(),
     planName: z.string().trim().min(2),
+    planId: z.uuid().optional(),
+    kind: z.enum(["preventive", "corrective"]).default("preventive"),
+    serviceType: z.enum(["replace", "inspect", "adjust", "clean", "lubricate", "test", "other"]).default("replace"),
   }).safeParse({
     vehicleId: formData.get("vehicleId"),
     serviceDate: formData.get("serviceDate"),
@@ -56,6 +59,9 @@ export async function registerMaintenanceAction(formData: FormData): Promise<Act
     partsCents: partsCents ?? undefined,
     laborCents: laborCents ?? undefined,
     planName: formData.get("planName"),
+    planId: formData.get("planId") || undefined,
+    kind: formData.get("kind") || undefined,
+    serviceType: formData.get("serviceType") || undefined,
   });
   if (!parsed.success) return { ok: false, error: "Revise os campos.", fieldErrors: zodFieldErrors(parsed.error.issues) };
   try {
@@ -63,14 +69,18 @@ export async function registerMaintenanceAction(formData: FormData): Promise<Act
     const { error } = await supabase.rpc("register_maintenance", {
       p: {
         vehicle_id: parsed.data.vehicleId,
-        kind: "preventive",
+        kind: parsed.data.kind,
         service_date: parsed.data.serviceDate,
         km: parsed.data.km,
         workshop_name: parsed.data.workshopName ?? null,
         parts_cents: parsed.data.partsCents ?? 0,
         labor_cents: parsed.data.laborCents ?? 0,
         discount_cents: 0,
-        items: [{ description: parsed.data.planName, service_type: "replace" }],
+        items: [{
+          description: parsed.data.planName,
+          service_type: parsed.data.serviceType,
+          plan_id: parsed.data.planId ?? null,
+        }],
       },
     });
     if (error) throw error;

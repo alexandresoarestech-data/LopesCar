@@ -52,15 +52,19 @@ export function wazeLinkToFavorite(favorite: "home" | "work"): string {
  * Live Map oficial do Waze para iframe: https://developers.google.com/waze/iframe
  * Mostra trânsito e alertas em tempo real. Não faz navegação curva a curva.
  */
-export function wazeLiveMapEmbed(c: Coordinates, zoom = 15, lang = "pt-BR"): string {
+export function wazeLiveMapEmbed(
+  c: Coordinates,
+  zoom = 15,
+  { lang = "pt-BR", pin = true }: { lang?: string; pin?: boolean } = {},
+): string {
   if (!isValidCoordinates(c)) throw new Error("Coordenadas inválidas para o Waze");
   const z = Math.min(17, Math.max(3, Math.round(zoom)));
   const params = new URLSearchParams({
     zoom: String(z),
     lat: c.latitude.toFixed(6),
     lon: c.longitude.toFixed(6),
-    pin: "1",
   });
+  if (pin) params.set("pin", "1");
   return `https://embed.waze.com/${encodeURIComponent(lang)}/iframe?${params.toString()}`;
 }
 
