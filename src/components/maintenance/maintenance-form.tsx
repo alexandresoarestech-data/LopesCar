@@ -16,10 +16,18 @@ export interface PlanOption {
   id: string;
   name: string;
   serviceType: ServiceType;
+  /** Situação no plano (ex.: "Vencido"), mostrada junto do nome. */
+  statusLabel?: string | null;
+  /** Vencido ou perto de vencer: aparece primeiro. */
+  pending?: boolean;
 }
 
 const OTHER = "__other";
 const selectClass = "h-8 w-full rounded-lg border border-input bg-input/30 px-2.5 text-sm";
+
+function planLabel(p: PlanOption) {
+  return p.statusLabel ? `${p.name} — ${p.statusLabel}` : p.name;
+}
 
 function todayInSaoPaulo() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -34,6 +42,8 @@ export function MaintenanceForm({ vehicleId, plans = [], currentKm }: {
   const [service, setService] = useState("");
   const [customName, setCustomName] = useState("");
   const [serviceType, setServiceType] = useState<ServiceType>("replace");
+  const pendingPlans = plans.filter((p) => p.pending);
+  const otherPlans = plans.filter((p) => !p.pending);
 
   // Valor do select: "plan:<id>", "svc:<nome>" ou OTHER
   const plan = service.startsWith("plan:") ? plans.find((p) => `plan:${p.id}` === service) ?? null : null;
@@ -71,19 +81,28 @@ export function MaintenanceForm({ vehicleId, plans = [], currentKm }: {
 
       <label className="space-y-1 text-sm sm:col-span-2"><span>Serviço</span>
         <select value={service} onChange={(e) => chooseService(e.target.value)} className={selectClass} required>
-          <option value="" disabled>Escolha o serviço</option>
-          {plans.length > 0 && (
-            <optgroup label="Plano do seu carro">
-              {plans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{p.name}</option>)}
+          <option value="" disabled>{plans.length ? "Escolha a manutenção do plano" : "Escolha o serviço"}</option>
+          {pendingPlans.length > 0 && (
+            <optgroup label="Plano de manutenção · pendentes">
+              {pendingPlans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{planLabel(p)}</option>)}
+            </optgroup>
+          )}
+          {otherPlans.length > 0 && (
+            <optgroup label="Plano de manutenção">
+              {otherPlans.map((p) => <option key={p.id} value={`plan:${p.id}`}>{planLabel(p)}</option>)}
             </optgroup>
           )}
           {COMMON_SERVICES.map((group) => (
-            <optgroup key={group.group} label={group.group}>
+            <optgroup key={group.group} label={`Fora do plano · ${group.group}`}>
               {group.items.map((item) => <option key={item.name} value={`svc:${item.name}`}>{item.name}</option>)}
             </optgroup>
           ))}
           <option value={OTHER}>Outro (escrever)</option>
         </select>
+        {plans.length === 0 && (
+          <span className="block text-xs text-muted-foreground">Seu carro ainda não tem plano de manutenção. Gere o plano na Garagem para os itens aparecerem aqui.</span>
+        )}
+        {plan && <span className="block text-xs text-muted-foreground">Vai atualizar o item “{plan.name}” do plano.</span>}
       </label>
 
       {service === OTHER && (

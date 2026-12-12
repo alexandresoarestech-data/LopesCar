@@ -6,7 +6,8 @@ import { getPrimaryVehicle, listVehicles } from "@/repositories/vehicles";
 import { getVehicleDashboard } from "@/repositories/dashboard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MaintenanceForm } from "@/components/maintenance/maintenance-form";
-import { evaluatePlan, type EngineContext } from "@/features/maintenance/domain/engine";
+import { evaluatePlan, isPending, type EngineContext } from "@/features/maintenance/domain/engine";
+import { PLAN_STATUS_LABEL } from "@/config/labels";
 
 export default async function ManutencaoPage() {
   const user = await requireUser();
@@ -19,6 +20,12 @@ export default async function ManutencaoPage() {
   const data = await getVehicleDashboard(vehicle.id);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
   const ctx: EngineContext = { currentKm: vehicle.current_km, today, kmThresholds: [1000, 500, 100], dayThresholds: [30, 7], dailyAvgKm: null };
+  const planOptions = data.plans
+    .filter((plan) => plan.applicable)
+    .map((plan) => {
+      const { status } = evaluatePlan({ ruleType: plan.rule_type, criticality: plan.criticality, intervalKm: plan.interval_km, intervalMonths: plan.interval_months, lastServiceKm: plan.last_service_km, lastServiceDate: plan.last_service_date, historyKnown: plan.history_known, applicable: plan.applicable }, ctx);
+      return { id: plan.id, name: plan.name, serviceType: plan.service_type, statusLabel: PLAN_STATUS_LABEL[status] ?? null, pending: isPending(status) };
+    });
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -27,7 +34,7 @@ export default async function ManutencaoPage() {
           <Navigation className="size-5" /> Navegar
         </Link>
       </div>
-      <Card><CardHeader><CardTitle>Registrar atendimento</CardTitle></CardHeader><CardContent><MaintenanceForm vehicleId={vehicle.id} currentKm={vehicle.current_km} plans={data.plans.map((plan) => ({ id: plan.id, name: plan.name, serviceType: plan.service_type }))} /></CardContent></Card>
+      <Card><CardHeader><CardTitle>Registrar atendimento</CardTitle></CardHeader><CardContent><MaintenanceForm vehicleId={vehicle.id} currentKm={vehicle.current_km} plans={planOptions} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Plano</CardTitle></CardHeader><CardContent className="space-y-2">
         {data.plans.map((plan) => {
           const evaluation = evaluatePlan({ ruleType: plan.rule_type, criticality: plan.criticality, intervalKm: plan.interval_km, intervalMonths: plan.interval_months, lastServiceKm: plan.last_service_km, lastServiceDate: plan.last_service_date, historyKnown: plan.history_known, applicable: plan.applicable }, ctx);

@@ -46,6 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const MOBILE_PRIMARY: NavItem[] = [
   { href: "/dashboard", label: "Início", icon: LayoutDashboard },
   { href: "/garagem", label: "Garagem", icon: Car },
+  { href: "/navegar", label: "Navegar", icon: Navigation },
   { href: "/manutencao", label: "Manutenção", icon: Wrench },
   { href: "/desejos", label: "Desejos", icon: Heart },
 ];

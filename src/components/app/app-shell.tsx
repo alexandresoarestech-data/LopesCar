@@ -93,9 +93,19 @@ export function AppShell({ children, vehicles, activeVehicle }: {
         <main className="mx-auto w-full max-w-[1440px] p-4 md:p-6">{children}</main>
       </div>
 
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-5 border-t border-border bg-sidebar md:hidden">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid h-[72px] grid-cols-6 border-t border-border bg-sidebar md:hidden">
         {MOBILE_PRIMARY.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          if (item.href === "/navegar") {
+            return (
+              <Link key={item.href} href={item.href} className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-foreground">
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/30">
+                  <item.icon className="size-5" />
+                </span>
+                {item.label}
+              </Link>
+            );
+          }
           return (
             <Link key={item.href} href={item.href} className={`flex flex-col items-center justify-center gap-1 text-[11px] ${active ? "text-primary" : "text-muted-foreground"}`}>
               <item.icon className="size-5" />
