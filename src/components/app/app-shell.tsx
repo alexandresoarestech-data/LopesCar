@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronLeft, ChevronRight, Fuel, Gauge, LogOut, Menu, Plus, Wrench } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Fuel, Gauge, LogOut, Menu, Navigation, Plus, Wrench } from "lucide-react";
 import { NAV_ITEMS, MOBILE_PRIMARY } from "@/config/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,6 +68,13 @@ export function AppShell({ children, vehicles, activeVehicle }: {
             )}
           </div>
           <div className="flex items-center gap-1">
+            <Link
+              href="/navegar"
+              className="mr-1 flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand-dark"
+            >
+              <Navigation className="size-4" />
+              Navegar
+            </Link>
             <Button variant="ghost" size="icon" render={<Link href="/alertas" />}><Bell className="size-4" /></Button>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button size="icon"><Plus /></Button>} />

@@ -10,6 +10,7 @@ import {
   Heart,
   LayoutDashboard,
   MapPin,
+  Navigation,
   Route,
   Settings,
   Wallet,
@@ -25,6 +26,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/navegar", label: "Navegar", icon: Navigation },
   { href: "/garagem", label: "Minha garagem", icon: Car },
   { href: "/quilometragem", label: "Quilometragem", icon: Gauge },
   { href: "/manutencao", label: "Manutenção", icon: Wrench },

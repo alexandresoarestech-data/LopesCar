@@ -43,6 +43,27 @@ export function wazeLink(target: { coords?: Partial<Coordinates> | null; query?:
   return null;
 }
 
+/** Navega até um favorito salvo no app Waze ("home" = Casa, "work" = Trabalho). */
+export function wazeLinkToFavorite(favorite: "home" | "work"): string {
+  return `https://waze.com/ul?favorite=${favorite}&navigate=yes`;
+}
+
+/**
+ * Live Map oficial do Waze para iframe: https://developers.google.com/waze/iframe
+ * Mostra trânsito e alertas em tempo real. Não faz navegação curva a curva.
+ */
+export function wazeLiveMapEmbed(c: Coordinates, zoom = 15, lang = "pt-BR"): string {
+  if (!isValidCoordinates(c)) throw new Error("Coordenadas inválidas para o Waze");
+  const z = Math.min(17, Math.max(3, Math.round(zoom)));
+  const params = new URLSearchParams({
+    zoom: String(z),
+    lat: c.latitude.toFixed(6),
+    lon: c.longitude.toFixed(6),
+    pin: "1",
+  });
+  return `https://embed.waze.com/${encodeURIComponent(lang)}/iframe?${params.toString()}`;
+}
+
 /** Link externo de busca no Google Maps (fallback quando Places não está configurado). */
 export function googleMapsSearchLink(query: string, near?: Coordinates | null): string {
   const params = new URLSearchParams({ api: "1", query: near ? `${query} near ${near.latitude},${near.longitude}` : query });

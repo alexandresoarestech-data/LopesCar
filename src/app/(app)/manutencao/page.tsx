@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
+import { Navigation } from "lucide-react";
 import { requireUser } from "@/features/auth/session";
 import { getPrimaryVehicle, listVehicles } from "@/repositories/vehicles";
 import { getVehicleDashboard } from "@/repositories/dashboard";
@@ -19,7 +21,12 @@ export default async function ManutencaoPage() {
   const ctx: EngineContext = { currentKm: vehicle.current_km, today, kmThresholds: [1000, 500, 100], dayThresholds: [30, 7], dailyAvgKm: null };
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-semibold">Manutenção</h1><p className="mt-1 text-sm text-muted-foreground">{vehicle.nickname}</p></div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold">Manutenção</h1><p className="mt-1 text-sm text-muted-foreground">{vehicle.nickname}</p></div>
+        <Link href="/navegar" className="flex h-11 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground transition-colors hover:bg-brand-dark">
+          <Navigation className="size-5" /> Navegar
+        </Link>
+      </div>
       <Card><CardHeader><CardTitle>Registrar atendimento</CardTitle></CardHeader><CardContent><MaintenanceForm vehicleId={vehicle.id} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Plano</CardTitle></CardHeader><CardContent className="space-y-2">
         {data.plans.map((plan) => {
