@@ -6,8 +6,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Tela cheia estilo central multimídia: mapa do Waze ao vivo, velocímetro GPS,
- * radares fixos (OpenStreetMap) com alerta sonoro e botão Navegar que abre o Waze.
+ * Tela cheia com o mapa ao vivo do Waze e um botão para abrir o app Waze.
  * Rota privada: o proxy redireciona para /login quem não estiver logado.
  */
 export default function NavegarPage() {
