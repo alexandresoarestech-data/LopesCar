@@ -144,3 +144,17 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+@keyframes gc-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-1.5deg);
+  }
+}
+
+@utility animate-float {
+  animation: gc-float 3.2s ease-in-out infinite;
+}

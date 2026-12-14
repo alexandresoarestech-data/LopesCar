@@ -16,7 +16,7 @@ export default function ConfiguracaoNecessariaPage() {
         <CardContent className="space-y-4 text-sm text-muted-foreground">
           <p>O Supabase ainda não está configurado neste ambiente.</p>
           <p>Defina <code>NEXT_PUBLIC_SUPABASE_URL</code> e <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> e reinicie o servidor.</p>
-          <Button render={<Link href="/" />} variant="outline">Voltar ao início</Button>
+          <Button render={<Link href="/" />} nativeButton={false} variant="outline">Voltar ao início</Button>
         </CardContent>
       </Card>
     </main>

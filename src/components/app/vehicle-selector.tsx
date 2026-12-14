@@ -12,6 +12,7 @@ export function VehicleSelector({ vehicles, activeId }: { vehicles: VehicleRow[]
   if (!vehicles.length) return <div className="flex h-8 items-center gap-2 text-sm text-muted-foreground"><Car className="size-4" />Nenhum veículo</div>;
   return (
     <Select
+      items={vehicles.map((vehicle) => ({ value: vehicle.id, label: vehicle.nickname }))}
       value={activeId ?? vehicles[0].id}
       disabled={pending}
       onValueChange={(value) => {
